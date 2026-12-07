@@ -121,7 +121,8 @@ overlay.querySelector("#fbLoginForm").addEventListener("submit", async (e) => {
 // ปุ่มออกจากระบบ ใส่ในแถบบน
 const logoutBtn = document.createElement("button");
 logoutBtn.className = "px-3 py-2 rounded-xl text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 transition";
-logoutBtn.innerHTML = '<i class="fa-solid fa-right-from-bracket mr-1"></i> ออกจากระบบ';
+logoutBtn.innerHTML = '<i class="fa-solid fa-right-from-bracket"></i><span class="hidden sm:inline ml-1">ออกจากระบบ</span>';
+logoutBtn.title = "ออกจากระบบ";
 logoutBtn.onclick = () => signOut(auth);
 document.getElementById("headerActions").appendChild(logoutBtn);
 
