@@ -2,7 +2,8 @@
 <html lang="th">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0369a1">
     <title>ระบบติดตามวันหมดอายุยาและเครื่องมือ Sterile - Hospital Expiry Tracker</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -19,6 +20,8 @@
     </script>
     <style>
         body { font-family: 'Prompt', sans-serif; background-color: #f8fafc; }
+        @media (max-width: 767px) { input, select, textarea { font-size: 16px !important; } }
+        body { padding-bottom: env(safe-area-inset-bottom); }
         .stat-card.active { box-shadow: 0 0 0 3px #0284c7; }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: #f1f5f9; }
@@ -32,17 +35,17 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between items-center h-16">
                 <div class="flex items-center space-x-3">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-hospital-600 flex items-center justify-center text-white shadow-md">
+                    <div class="hidden sm:flex w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-hospital-600 flex items-center justify-center text-white shadow-md">
                         <i class="fa-solid fa-notes-medical text-xl"></i>
                     </div>
                     <div>
-                        <h1 class="text-lg font-bold text-slate-900 leading-tight">Hospital Expiry Tracker</h1>
+                        <h1 class="text-sm sm:text-lg font-bold text-slate-900 leading-tight">Hospital Expiry Tracker</h1>
                         <p class="text-xs text-slate-500 font-normal hidden sm:block">ระบบบันทึกและติดตามวันหมดอายุยา & เครื่องมือ Sterile</p>
                     </div>
                 </div>
                 <div id="headerActions" class="flex items-center space-x-2">
-                    <button onclick="openModal()" class="inline-flex items-center px-4 py-2 rounded-xl text-sm font-semibold text-white bg-hospital-600 hover:bg-hospital-700 transition shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-hospital-500">
-                        <i class="fa-solid fa-plus mr-2"></i> บันทึกรายการใหม่
+                    <button onclick="openModal()" class="inline-flex items-center px-3 sm:px-4 py-2 rounded-xl text-sm font-semibold text-white bg-hospital-600 hover:bg-hospital-700 transition shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-hospital-500">
+                        <i class="fa-solid fa-plus sm:mr-2"></i><span class="hidden sm:inline">บันทึกรายการใหม่</span><span class="sm:hidden ml-1">เพิ่ม</span>
                     </button>
                     <button onclick="exportData()" class="px-3 py-2 rounded-xl text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 transition" title="สำรองข้อมูลเป็นไฟล์ JSON">
                         <i class="fa-solid fa-download"></i>
@@ -69,38 +72,38 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div data-status="ALL" onclick="filterByStatus('ALL')" title="แสดงทุกรายการ" class="stat-card cursor-pointer select-none hover:shadow-md transition bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div data-status="ALL" onclick="filterByStatus('ALL')" title="แสดงทุกรายการ" class="stat-card cursor-pointer select-none hover:shadow-md transition bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
                 <div>
                     <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">รายการบันทึกทั้งหมด</p>
                     <h3 class="text-2xl font-bold text-slate-800 mt-1" id="statTotal">0</h3>
                     <span class="text-xs text-slate-400">รายการที่ติดตามอยู่</span>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-xl"><i class="fa-solid fa-boxes-stacked"></i></div>
+                <div class="hidden sm:flex w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-xl"><i class="fa-solid fa-boxes-stacked"></i></div>
             </div>
-            <div data-status="EXPIRED" onclick="filterByStatus('EXPIRED')" title="แสดงเฉพาะรายการที่หมดอายุแล้ว" class="stat-card cursor-pointer select-none hover:shadow-md transition bg-white p-5 rounded-2xl border border-rose-200 shadow-sm flex items-center justify-between bg-gradient-to-br from-white to-rose-50/30">
+            <div data-status="EXPIRED" onclick="filterByStatus('EXPIRED')" title="แสดงเฉพาะรายการที่หมดอายุแล้ว" class="stat-card cursor-pointer select-none hover:shadow-md transition bg-white p-4 sm:p-5 rounded-2xl border border-rose-200 shadow-sm flex items-center justify-between bg-gradient-to-br from-white to-rose-50/30">
                 <div>
                     <p class="text-xs font-medium text-rose-600 uppercase tracking-wider">หมดอายุแล้ว</p>
                     <h3 class="text-2xl font-bold text-rose-600 mt-1" id="statExpired">0</h3>
                     <span class="text-xs text-rose-500">ห้ามใช้งานเด็ดขาด</span>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl"><i class="fa-solid fa-circle-xmark"></i></div>
+                <div class="hidden sm:flex w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl"><i class="fa-solid fa-circle-xmark"></i></div>
             </div>
-            <div data-status="SOON" onclick="filterByStatus('SOON')" title="แสดงเฉพาะรายการใกล้หมดอายุ" class="stat-card cursor-pointer select-none hover:shadow-md transition bg-white p-5 rounded-2xl border border-amber-200 shadow-sm flex items-center justify-between bg-gradient-to-br from-white to-amber-50/30">
+            <div data-status="SOON" onclick="filterByStatus('SOON')" title="แสดงเฉพาะรายการใกล้หมดอายุ" class="stat-card cursor-pointer select-none hover:shadow-md transition bg-white p-4 sm:p-5 rounded-2xl border border-amber-200 shadow-sm flex items-center justify-between bg-gradient-to-br from-white to-amber-50/30">
                 <div>
                     <p class="text-xs font-medium text-amber-600 uppercase tracking-wider">ใกล้หมดอายุ (&le; 30 วัน)</p>
                     <h3 class="text-2xl font-bold text-amber-600 mt-1" id="statExpiringSoon">0</h3>
                     <span class="text-xs text-amber-500">เร่งหมุนเวียนใช้งาน</span>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl"><i class="fa-solid fa-clock"></i></div>
+                <div class="hidden sm:flex w-12 h-12 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl"><i class="fa-solid fa-clock"></i></div>
             </div>
-            <div data-status="SAFE" onclick="filterByStatus('SAFE')" title="แสดงเฉพาะรายการสถานะปกติ" class="stat-card cursor-pointer select-none hover:shadow-md transition bg-white p-5 rounded-2xl border border-emerald-200 shadow-sm flex items-center justify-between bg-gradient-to-br from-white to-emerald-50/30">
+            <div data-status="SAFE" onclick="filterByStatus('SAFE')" title="แสดงเฉพาะรายการสถานะปกติ" class="stat-card cursor-pointer select-none hover:shadow-md transition bg-white p-4 sm:p-5 rounded-2xl border border-emerald-200 shadow-sm flex items-center justify-between bg-gradient-to-br from-white to-emerald-50/30">
                 <div>
                     <p class="text-xs font-medium text-emerald-600 uppercase tracking-wider">สถานะปกติ</p>
                     <h3 class="text-2xl font-bold text-emerald-600 mt-1" id="statSafe">0</h3>
                     <span class="text-xs text-emerald-500">ปลอดภัย พร้อมใช้</span>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl"><i class="fa-solid fa-shield-halved"></i></div>
+                <div class="hidden sm:flex w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl"><i class="fa-solid fa-shield-halved"></i></div>
             </div>
         </div>
 
@@ -110,7 +113,7 @@
                 <input type="text" id="searchInput" oninput="renderTable()" placeholder="ค้นหาชื่อรายการ, รหัสสินค้า, Lot No. หรือสถานที่จัดเก็บ..." class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-hospital-500 focus:bg-white transition">
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <select id="categoryFilter" onchange="renderTable()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                <select id="categoryFilter" onchange="renderTable()" class="flex-1 sm:flex-none min-w-[140px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-hospital-500">
                     <option value="ALL">ทุกหมวดหมู่</option>
                     <option value="ยาตา / ยาหยอด / ยาป้าย">ยาตา / ยาหยอด / ยาป้าย</option>
                     <option value="ยาฉีด (Inj)">ยาฉีด (Inj)</option>
@@ -118,7 +121,7 @@
                     <option value="ยาน้ำ / สารเคมี / น้ำยา">ยาน้ำ / สารเคมี / น้ำยา</option>
                     <option value="เครื่องมือ Sterile & เวชภัณฑ์">เครื่องมือ Sterile & เวชภัณฑ์</option>
                 </select>
-                <select id="statusFilter" onchange="renderTable()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                <select id="statusFilter" onchange="renderTable()" class="flex-1 sm:flex-none min-w-[140px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-hospital-500">
                     <option value="ALL">ทุกสถานะวันหมดอายุ</option>
                     <option value="EXPIRED">หมดอายุแล้ว</option>
                     <option value="SOON">ใกล้หมดอายุ (&le; 30 วัน)</option>
@@ -129,13 +132,13 @@
         </div>
 
         <div id="inventorySection" class="scroll-mt-20 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                <h2 class="font-bold text-slate-800 text-base flex items-center">
+            <div class="px-4 sm:px-6 py-4 border-b border-slate-100 flex justify-between items-center gap-2 bg-slate-50/50">
+                <h2 class="font-bold text-slate-800 text-sm sm:text-base flex items-center">
                     <i class="fa-solid fa-list-check text-hospital-600 mr-2"></i> รายการคลังยาและเครื่องมือ Sterile ที่บันทึกไว้
                 </h2>
-                <span class="text-xs text-slate-500" id="itemCountDisplay">แสดง 0 รายการ</span>
+                <span class="text-xs text-slate-500 whitespace-nowrap" id="itemCountDisplay">แสดง 0 รายการ</span>
             </div>
-            <div class="overflow-x-auto">
+            <div class="hidden md:block overflow-x-auto">
                 <table class="w-full text-left border-collapse text-sm">
                     <thead>
                         <tr class="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200 text-xs uppercase tracking-wider">
@@ -152,6 +155,7 @@
                     <tbody id="inventoryTableBody" class="divide-y divide-slate-100"></tbody>
                 </table>
             </div>
+            <div id="inventoryCards" class="md:hidden divide-y divide-slate-100"></div>
             <div id="emptyState" class="hidden p-12 text-center">
                 <div class="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl"><i class="fa-solid fa-box-open"></i></div>
                 <h3 class="text-slate-700 font-medium text-base">ไม่พบรายการเวชภัณฑ์</h3>
@@ -163,8 +167,8 @@
     <!-- Modal -->
     <div id="itemModal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
         <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeModal()"></div>
-        <div class="flex min-h-full items-center justify-center p-4 text-center">
-            <div class="relative transform overflow-visible rounded-2xl bg-white text-left shadow-2xl sm:my-8 sm:w-full sm:max-w-xl border border-slate-100">
+        <div class="flex min-h-full items-end sm:items-center justify-center p-0 sm:p-4 text-center">
+            <div class="relative transform overflow-visible rounded-t-2xl sm:rounded-2xl bg-white text-left shadow-2xl w-full sm:my-8 sm:max-w-xl border border-slate-100">
                 <div class="bg-slate-50 px-6 py-4 border-b border-slate-100 flex items-center justify-between rounded-t-2xl">
                     <h3 class="text-base font-bold text-slate-800" id="modalTitle"></h3>
                     <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 transition"><i class="fa-solid fa-xmark text-lg"></i></button>
@@ -246,11 +250,11 @@
                     <div>
                         <label class="block text-xs font-medium text-slate-500 mb-1.5">คำนวณวันหมดอายุอัตโนมัติ (จากวันผลิต/วันนี้):</label>
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" onclick="setPresetExpiry(30)" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 30 วัน</button>
-                            <button type="button" onclick="setPresetExpiry(90)" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 90 วัน</button>
-                            <button type="button" onclick="setPresetExpiry(180)" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 6 เดือน</button>
-                            <button type="button" onclick="setPresetExpiry(365)" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 1 ปี</button>
-                            <button type="button" onclick="setPresetExpiry(730)" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 2 ปี</button>
+                            <button type="button" onclick="setPresetExpiry(30)" class="px-3 py-1.5 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 30 วัน</button>
+                            <button type="button" onclick="setPresetExpiry(90)" class="px-3 py-1.5 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 90 วัน</button>
+                            <button type="button" onclick="setPresetExpiry(180)" class="px-3 py-1.5 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 6 เดือน</button>
+                            <button type="button" onclick="setPresetExpiry(365)" class="px-3 py-1.5 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 1 ปี</button>
+                            <button type="button" onclick="setPresetExpiry(730)" class="px-3 py-1.5 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 2 ปี</button>
                         </div>
                     </div>
 
@@ -265,9 +269,9 @@
                         </div>
                     </div>
 
-                    <div class="flex justify-end space-x-3 pt-3 border-t border-slate-100">
-                        <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl transition">ยกเลิก</button>
-                        <button type="submit" id="saveBtn" class="px-5 py-2 bg-hospital-600 hover:bg-hospital-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-sm transition">บันทึกข้อมูล</button>
+                    <div class="flex justify-end space-x-3 pt-3 pb-1 border-t border-slate-100 sticky bottom-0 bg-white">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl transition">ยกเลิก</button>
+                        <button type="submit" id="saveBtn" class="px-5 py-2.5 bg-hospital-600 hover:bg-hospital-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-sm transition">บันทึกข้อมูล</button>
                     </div>
                 </form>
             </div>
@@ -297,7 +301,7 @@
         </div>
     </div>
 
-    <div id="toast" class="fixed bottom-5 right-5 z-[70] transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center space-x-3 pointer-events-none">
+    <div id="toast" class="fixed bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-[70] transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center space-x-3 pointer-events-none">
         <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
         <span id="toastMessage" class="text-sm font-medium"></span>
     </div>
@@ -406,9 +410,11 @@
             });
 
             document.getElementById('itemCountDisplay').textContent = `แสดง ${filtered.length} จาก ${inventory.length} รายการ`;
-            if (filtered.length === 0) { tbody.innerHTML = ''; emptyState.classList.remove('hidden'); return; }
+            const cardsEl = document.getElementById('inventoryCards');
+            if (filtered.length === 0) { tbody.innerHTML = ''; cardsEl.innerHTML = ''; emptyState.classList.remove('hidden'); return; }
             emptyState.classList.add('hidden');
 
+            const cardList = [];
             tbody.innerHTML = filtered.map(item => {
                 const daysLeft = getDaysUntilExpiry(item.expDate);
                 const status = getItemStatus(item.expDate);
@@ -424,6 +430,32 @@
                     rowBg = 'hover:bg-slate-50';
                 }
                 const idAttr = escapeHtml(item.id);
+                const expCls = status === 'EXPIRED' ? 'text-rose-600' : status === 'SOON' ? 'text-amber-700' : 'text-slate-700';
+                cardList.push(`
+                    <div class="p-4 ${rowBg}">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                ${item.code ? `<span class="font-mono text-[11px] px-1.5 py-0.5 bg-slate-100 border border-slate-200 text-slate-700 font-bold rounded">${escapeHtml(item.code)}</span>` : ''}
+                                <div class="font-bold text-slate-800 text-sm mt-1 break-words">${escapeHtml(item.name)}</div>
+                            </div>
+                            <div class="flex shrink-0 -mr-1">
+                                <button type="button" onclick="editItem('${idAttr}')" class="p-2.5 text-slate-500 hover:text-hospital-600 rounded-lg" aria-label="แก้ไข"><i class="fa-solid fa-pen-to-square text-lg"></i></button>
+                                <button type="button" onclick="deleteItem('${idAttr}')" class="p-2.5 text-slate-500 hover:text-rose-600 rounded-lg" aria-label="ลบ"><i class="fa-solid fa-trash-can text-lg"></i></button>
+                            </div>
+                        </div>
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                            ${badge}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(item.category)}</span>
+                        </div>
+                        <div class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                            <div><div class="text-slate-400">Lot / Batch</div><div class="font-mono font-semibold text-slate-700 break-all">${escapeHtml(item.batch || '-')}</div></div>
+                            <div><div class="text-slate-400">จำนวนคงเหลือ</div><div class="font-semibold text-slate-800">${escapeHtml(String(item.quantity))}</div></div>
+                            <div><div class="text-slate-400">วันที่ผลิต / Sterile</div><div class="text-slate-700">${formatThaiDate(item.mfgDate)}</div></div>
+                            <div><div class="text-slate-400">วันหมดอายุ</div><div class="font-semibold ${expCls}">${formatThaiDate(item.expDate)}</div></div>
+                        </div>
+                        ${item.location ? `<div class="text-xs text-slate-500 mt-2"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.location)}</div>` : ''}
+                        ${item.notes ? `<div class="text-xs text-slate-400 italic mt-0.5">${escapeHtml(item.notes)}</div>` : ''}
+                    </div>`);
                 return `
                     <tr class="transition border-b border-slate-100 ${rowBg}">
                         <td class="py-3.5 px-4">
@@ -448,6 +480,7 @@
                         </td>
                     </tr>`;
             }).join('');
+            cardsEl.innerHTML = cardList.join('');
         }
 
         function updateDashboard() {
