@@ -204,7 +204,7 @@
                                 <option value="เครื่องมือ Sterile & เวชภัณฑ์" selected>เครื่องมือ Sterile & เวชภัณฑ์</option>
                             </select>
                         </div>
-                        <input type="hidden" id="itemUom">
+                        
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -505,7 +505,6 @@
                             <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">${escapeHtml(i.n)}</span>
                             <span class="text-sm font-medium text-slate-800 truncate">${escapeHtml(i.d)}</span>
                         </div>
-                        <span class="text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded flex-shrink-0">${escapeHtml(i.uom || '')}</span>
                     </button>`).join('');
             }
             box.classList.remove('hidden');
@@ -517,7 +516,6 @@
             document.getElementById('itemSearchAutocomplete').value = `${f.n} - ${f.d}`;
             document.getElementById('itemCode').value = f.n;
             document.getElementById('itemName').value = f.d;
-            document.getElementById('itemUom').value = f.uom || '';
             document.getElementById('itemCategory').value = detectCategoryFromCode(f.n);
         }
 
@@ -567,7 +565,6 @@
                 document.getElementById('itemCode').value = item.code || '';
                 document.getElementById('itemName').value = item.name;
                 document.getElementById('itemCategory').value = item.category || detectCategoryFromCode(item.code);
-                document.getElementById('itemUom').value = item.uom || '';
                 document.getElementById('itemBatch').value = item.batch === '-' ? '' : (item.batch || '');
                 document.getElementById('itemQuantity').value = item.quantity;
                 document.getElementById('itemLocation').value = item.location || '';
@@ -600,7 +597,6 @@
             const code = document.getElementById('itemCode').value.trim();
             const name = document.getElementById('itemName').value.trim();
             const category = document.getElementById('itemCategory').value || detectCategoryFromCode(code);
-            const uom = document.getElementById('itemUom').value.trim();
             const batch = document.getElementById('itemBatch').value.trim() || '-';
             const qty = parseInt(document.getElementById('itemQuantity').value, 10);
             const quantity = Number.isNaN(qty) || qty < 0 ? 0 : qty;
@@ -617,7 +613,7 @@
             btn.disabled = true;
             try {
                 const newId = id || (Date.now().toString() + Math.random().toString(36).slice(2, 6));
-                await FB.saveItem({ id: newId, code, name, category, uom, batch, quantity, location, mfgDate, expDate, notes });
+                await FB.saveItem({ id: newId, code, name, category, batch, quantity, location, mfgDate, expDate, notes });
                 showToast(id ? 'อัปเดตข้อมูลรายการเรียบร้อยแล้ว' : 'เพิ่มรายการใหม่เข้าสู่ระบบเรียบร้อย');
                 closeModal();
             } catch (e) {
