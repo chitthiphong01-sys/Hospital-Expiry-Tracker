@@ -1,6 +1,6 @@
 // firebase-db.js — เชื่อม Firebase Auth + Firestore เข้ากับ index.html
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut }
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signInAnonymously, signOut }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
@@ -22,6 +22,11 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const COLLECTION = "inventory";
+
+// ===== สวิตช์เปิด/ปิดระบบล็อกอิน =====
+// true  = ต้องล็อกอินด้วยอีเมล/รหัสผ่าน (ต้องเปิด Email/Password ใน Firebase และเพิ่มผู้ใช้)
+// false = ไม่ต้องล็อกอิน ใครมีลิงก์ก็ใช้ได้ (ต้องเปิด Anonymous ใน Firebase)
+const REQUIRE_LOGIN = false;
 
 // ----- ตรวจและทำความสะอาดข้อมูลก่อนเขียนลง Firestore -----
 const isoOk = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -87,7 +92,7 @@ async function migrateLocalData() {
 
 // ----- Login overlay (สร้างผ่าน JS ไม่ต้องแก้ HTML) -----
 const overlay = document.createElement("div");
-overlay.className = "fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4";
+overlay.className = "hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4";
 overlay.innerHTML = `
   <form id="fbLoginForm" class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
     <div class="text-center">
@@ -123,19 +128,29 @@ document.getElementById("headerActions").appendChild(logoutBtn);
 // ----- Auth state + realtime sync -----
 let unsubscribe = null;
 onAuthStateChanged(auth, (user) => {
+  if (user && REQUIRE_LOGIN && user.isAnonymous) { signOut(auth); return; } // โหมดบังคับล็อกอิน ไม่รับผู้ใช้นิรนาม
   if (user) {
     overlay.classList.add("hidden");
-    logoutBtn.classList.remove("hidden");
+    logoutBtn.classList.toggle("hidden", !REQUIRE_LOGIN);
     migrateLocalData();
-    unsubscribe = onSnapshot(
-      collection(db, COLLECTION),
-      (snap) => window.setInventory(snap.docs.map((d) => ({ ...d.data(), id: d.id }))),
-      (err) => { console.error(err); showToast("โหลดข้อมูลไม่สำเร็จ: " + err.message, "error"); }
-    );
+    if (!unsubscribe) {
+      unsubscribe = onSnapshot(
+        collection(db, COLLECTION),
+        (snap) => window.setInventory(snap.docs.map((d) => ({ ...d.data(), id: d.id }))),
+        (err) => { console.error(err); showToast("โหลดข้อมูลไม่สำเร็จ: " + err.message, "error"); }
+      );
+    }
   } else {
     if (unsubscribe) { unsubscribe(); unsubscribe = null; }
     window.setInventory([]);
     logoutBtn.classList.add("hidden");
-    overlay.classList.remove("hidden");
+    if (REQUIRE_LOGIN) {
+      overlay.classList.remove("hidden");
+    } else {
+      signInAnonymously(auth).catch((e) => {
+        console.error(e);
+        showToast("เข้าใช้งานไม่สำเร็จ: เปิด Anonymous ใน Firebase Authentication หรือยัง?", "error");
+      });
+    }
   }
 });
