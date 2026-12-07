@@ -436,7 +436,7 @@
                         </td>
                         <td class="py-3.5 px-4 whitespace-nowrap"><span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(item.category)}</span></td>
                         <td class="py-3.5 px-4 font-mono text-xs text-slate-600 font-semibold whitespace-nowrap">${escapeHtml(item.batch || '-')}</td>
-                        <td class="py-3.5 px-4 text-center font-semibold text-slate-800">${escapeHtml(String(item.quantity))} <span class="text-xs font-normal text-slate-500">${escapeHtml(item.uom || '')}</span></td>
+                        <td class="py-3.5 px-4 text-center font-semibold text-slate-800">${escapeHtml(String(item.quantity))}</td>
                         <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">${formatThaiDate(item.mfgDate)}</td>
                         <td class="py-3.5 px-4 font-semibold text-xs whitespace-nowrap ${status === 'EXPIRED' ? 'text-rose-600' : status === 'SOON' ? 'text-amber-700' : 'text-slate-700'}">${formatThaiDate(item.expDate)}</td>
                         <td class="py-3.5 px-4 text-center whitespace-nowrap">${badge}</td>
