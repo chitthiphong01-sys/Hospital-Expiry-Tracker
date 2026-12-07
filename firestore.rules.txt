@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /inventory/{itemId} {
+      allow read: if request.auth != null;
+
+      allow create, update: if request.auth != null
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 300
+        && request.resource.data.expDate is string
+        && request.resource.data.expDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.quantity is number
+        && request.resource.data.quantity >= 0;
+
+      allow delete: if request.auth != null;
+    }
+
+    // ปฏิเสธทุกอย่างที่ไม่ได้ระบุไว้
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

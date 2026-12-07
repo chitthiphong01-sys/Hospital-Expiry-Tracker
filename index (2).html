@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบติดตามวันหมดอายุยาและเครื่องมือ Sterile - Hospital Expiry Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: { extend: {
+                fontFamily: { sans: ['Prompt', 'sans-serif'] },
+                colors: { hospital: { 50: '#f0f9ff', 100: '#e0f2fe', 500: '#0284c7', 600: '#0369a1', 700: '#075985', 800: '#0c4a6e' } }
+            } }
+        }
+    </script>
+    <style>
+        body { font-family: 'Prompt', sans-serif; background-color: #f8fafc; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-hospital-600 flex items-center justify-center text-white shadow-md">
+                        <i class="fa-solid fa-notes-medical text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold text-slate-900 leading-tight">Hospital Expiry Tracker</h1>
+                        <p class="text-xs text-slate-500 font-normal hidden sm:block">ระบบบันทึกและติดตามวันหมดอายุยา & เครื่องมือ Sterile</p>
+                    </div>
+                </div>
+                <div id="headerActions" class="flex items-center space-x-2">
+                    <button onclick="openModal()" class="inline-flex items-center px-4 py-2 rounded-xl text-sm font-semibold text-white bg-hospital-600 hover:bg-hospital-700 transition shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-hospital-500">
+                        <i class="fa-solid fa-plus mr-2"></i> บันทึกรายการใหม่
+                    </button>
+                    <button onclick="exportData()" class="px-3 py-2 rounded-xl text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 transition" title="สำรองข้อมูลเป็นไฟล์ JSON">
+                        <i class="fa-solid fa-download"></i>
+                    </button>
+                    <button onclick="document.getElementById('importFile').click()" class="px-3 py-2 rounded-xl text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 transition" title="นำเข้าจากไฟล์ JSON">
+                        <i class="fa-solid fa-upload"></i>
+                    </button>
+                    <input type="file" id="importFile" accept=".json,application/json" class="hidden" onchange="handleImportFile(this)">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <div id="alertBanner" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-4 shadow-sm transition-all duration-300">
+            <div class="flex items-start space-x-3">
+                <div class="p-2 bg-amber-500 text-white rounded-xl flex-shrink-0 mt-0.5"><i class="fa-solid fa-triangle-exclamation text-lg"></i></div>
+                <div class="flex-1">
+                    <h3 class="text-sm font-semibold text-amber-900" id="alertTitle">แจ้งเตือนด่วนเกี่ยวกับวันหมดอายุ</h3>
+                    <div class="text-sm text-amber-800 mt-1" id="alertContent"></div>
+                </div>
+                <button onclick="dismissAlert()" class="text-amber-500 hover:text-amber-700 text-sm p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">รายการบันทึกทั้งหมด</p>
+                    <h3 class="text-2xl font-bold text-slate-800 mt-1" id="statTotal">0</h3>
+                    <span class="text-xs text-slate-400">รายการที่ติดตามอยู่</span>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-xl"><i class="fa-solid fa-boxes-stacked"></i></div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-rose-200 shadow-sm flex items-center justify-between bg-gradient-to-br from-white to-rose-50/30">
+                <div>
+                    <p class="text-xs font-medium text-rose-600 uppercase tracking-wider">หมดอายุแล้ว</p>
+                    <h3 class="text-2xl font-bold text-rose-600 mt-1" id="statExpired">0</h3>
+                    <span class="text-xs text-rose-500">ห้ามใช้งานเด็ดขาด</span>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl"><i class="fa-solid fa-circle-xmark"></i></div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-amber-200 shadow-sm flex items-center justify-between bg-gradient-to-br from-white to-amber-50/30">
+                <div>
+                    <p class="text-xs font-medium text-amber-600 uppercase tracking-wider">ใกล้หมดอายุ (&le; 30 วัน)</p>
+                    <h3 class="text-2xl font-bold text-amber-600 mt-1" id="statExpiringSoon">0</h3>
+                    <span class="text-xs text-amber-500">เร่งหมุนเวียนใช้งาน</span>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl"><i class="fa-solid fa-clock"></i></div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-emerald-200 shadow-sm flex items-center justify-between bg-gradient-to-br from-white to-emerald-50/30">
+                <div>
+                    <p class="text-xs font-medium text-emerald-600 uppercase tracking-wider">สถานะปกติ</p>
+                    <h3 class="text-2xl font-bold text-emerald-600 mt-1" id="statSafe">0</h3>
+                    <span class="text-xs text-emerald-500">ปลอดภัย พร้อมใช้</span>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl"><i class="fa-solid fa-shield-halved"></i></div>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3 md:space-y-0 md:flex md:items-center md:justify-between md:space-x-4">
+            <div class="relative flex-1">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                <input type="text" id="searchInput" oninput="renderTable()" placeholder="ค้นหาชื่อรายการ, รหัสสินค้า, Lot No. หรือสถานที่จัดเก็บ..." class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-hospital-500 focus:bg-white transition">
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <select id="categoryFilter" onchange="renderTable()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                    <option value="ALL">ทุกหมวดหมู่</option>
+                    <option value="ยาตา / ยาหยอด / ยาป้าย">ยาตา / ยาหยอด / ยาป้าย</option>
+                    <option value="ยาฉีด (Inj)">ยาฉีด (Inj)</option>
+                    <option value="ยารับประทาน (Tablets)">ยารับประทาน (Tablets)</option>
+                    <option value="ยาน้ำ / สารเคมี / น้ำยา">ยาน้ำ / สารเคมี / น้ำยา</option>
+                    <option value="เครื่องมือ Sterile & เวชภัณฑ์">เครื่องมือ Sterile & เวชภัณฑ์</option>
+                </select>
+                <select id="statusFilter" onchange="renderTable()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                    <option value="ALL">ทุกสถานะวันหมดอายุ</option>
+                    <option value="EXPIRED">หมดอายุแล้ว</option>
+                    <option value="SOON">ใกล้หมดอายุ (&le; 30 วัน)</option>
+                    <option value="SAFE">สถานะปกติ</option>
+                </select>
+                <button onclick="resetFilters()" class="p-2.5 text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl text-sm transition" title="ล้างตัวกรอง"><i class="fa-solid fa-rotate-left"></i></button>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <h2 class="font-bold text-slate-800 text-base flex items-center">
+                    <i class="fa-solid fa-list-check text-hospital-600 mr-2"></i> รายการคลังยาและเครื่องมือ Sterile ที่บันทึกไว้
+                </h2>
+                <span class="text-xs text-slate-500" id="itemCountDisplay">แสดง 0 รายการ</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200 text-xs uppercase tracking-wider">
+                            <th class="py-3.5 px-4">รหัส / ชื่อรายการ</th>
+                            <th class="py-3.5 px-4">หมวดหมู่</th>
+                            <th class="py-3.5 px-4">Lot / Batch No.</th>
+                            <th class="py-3.5 px-4 text-center">จำนวนคงเหลือ</th>
+                            <th class="py-3.5 px-4">วันที่ผลิต / Sterile</th>
+                            <th class="py-3.5 px-4">วันหมดอายุ</th>
+                            <th class="py-3.5 px-4 text-center">สถานะ</th>
+                            <th class="py-3.5 px-4 text-center">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventoryTableBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+            <div id="emptyState" class="hidden p-12 text-center">
+                <div class="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl"><i class="fa-solid fa-box-open"></i></div>
+                <h3 class="text-slate-700 font-medium text-base">ไม่พบรายการเวชภัณฑ์</h3>
+                <p class="text-slate-400 text-xs mt-1">ลองเปลี่ยนคำค้นหา หรือกดปุ่ม "บันทึกรายการใหม่"</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal -->
+    <div id="itemModal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeModal()"></div>
+        <div class="flex min-h-full items-center justify-center p-4 text-center">
+            <div class="relative transform overflow-visible rounded-2xl bg-white text-left shadow-2xl sm:my-8 sm:w-full sm:max-w-xl border border-slate-100">
+                <div class="bg-slate-50 px-6 py-4 border-b border-slate-100 flex items-center justify-between rounded-t-2xl">
+                    <h3 class="text-base font-bold text-slate-800" id="modalTitle"></h3>
+                    <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 transition"><i class="fa-solid fa-xmark text-lg"></i></button>
+                </div>
+
+                <form id="itemForm" onsubmit="saveItem(event)" class="p-6 space-y-4">
+                    <input type="hidden" id="itemId">
+
+                    <div class="relative">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ค้นหารายการจากฐานข้อมูลหลัก (พิมพ์รหัสหรือชื่อ)</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="text" id="itemSearchAutocomplete" autocomplete="off" oninput="onMasterSearchInput(this.value)" onfocus="onMasterSearchInput(this.value)" placeholder="พิมพ์รหัส เช่น MD0001 หรือชื่อยา เช่น Atropine..." class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-hospital-500 focus:bg-white transition">
+                        </div>
+                        <div id="autocompleteResults" class="hidden absolute z-50 left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl divide-y divide-slate-100"></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสสินค้า (Code)</label>
+                            <input type="text" id="itemCode" oninput="onCodeInput(this.value)" placeholder="เลือกจากรายการ/กรอกเอง" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อรายการเต็ม <span class="text-rose-500">*</span></label>
+                            <input type="text" id="itemName" required placeholder="ชื่อยา/เวชภัณฑ์" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">หมวดหมู่</label>
+                            <select id="itemCategory" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                                <option value="ยาตา / ยาหยอด / ยาป้าย">ยาตา / ยาหยอด / ยาป้าย</option>
+                                <option value="ยาฉีด (Inj)">ยาฉีด (Inj)</option>
+                                <option value="ยารับประทาน (Tablets)">ยารับประทาน (Tablets)</option>
+                                <option value="ยาน้ำ / สารเคมี / น้ำยา">ยาน้ำ / สารเคมี / น้ำยา</option>
+                                <option value="เครื่องมือ Sterile & เวชภัณฑ์" selected>เครื่องมือ Sterile & เวชภัณฑ์</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">หน่วย</label>
+                            <input type="text" id="itemUom" placeholder="เช่น BOTTLE" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Lot / Batch No.</label>
+                            <input type="text" id="itemBatch" placeholder="เช่น LOT-2026-A1" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">จำนวนคงเหลือ <span class="text-rose-500">*</span></label>
+                            <input type="number" id="itemQuantity" min="0" value="1" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">วันที่ผลิต / Sterile (DD/MM/YYYY)</label>
+                            <div class="relative flex items-center">
+                                <input type="text" id="itemMfgText" placeholder="เช่น 12/07/2026 หรือ 12072026" oninput="handleDateInput(this, 'itemMfgPicker')" onblur="validateAndFormatTextDate(this, 'itemMfgPicker')" class="w-full pl-3.5 pr-10 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                                <div class="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-slate-400 hover:text-hospital-600">
+                                    <i class="fa-regular fa-calendar-days text-base pointer-events-none"></i>
+                                    <input type="date" id="itemMfgPicker" onchange="syncPickerToText(this, 'itemMfgText')" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full">
+                                </div>
+                            </div>
+                            <span class="text-[10px] text-slate-400 mt-0.5 block">พิมพ์เลขติดกันได้ เช่น 12072026 (ค.ศ. หรือ พ.ศ. ก็ได้)</span>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">วันหมดอายุ (Expiry Date) <span class="text-rose-500">*</span></label>
+                            <div class="relative flex items-center">
+                                <input type="text" id="itemExpText" required placeholder="เช่น 12/07/2027 หรือ 12072027" oninput="handleDateInput(this, 'itemExpPicker')" onblur="validateAndFormatTextDate(this, 'itemExpPicker')" class="w-full pl-3.5 pr-10 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                                <div class="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-slate-400 hover:text-hospital-600">
+                                    <i class="fa-regular fa-calendar-days text-base pointer-events-none"></i>
+                                    <input type="date" id="itemExpPicker" onchange="syncPickerToText(this, 'itemExpText')" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full">
+                                </div>
+                            </div>
+                            <span class="text-[10px] text-slate-400 mt-0.5 block">พิมพ์เลขติดกันได้ เช่น 12072027</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-500 mb-1.5">คำนวณวันหมดอายุอัตโนมัติ (จากวันผลิต/วันนี้):</label>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="setPresetExpiry(30)" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 30 วัน</button>
+                            <button type="button" onclick="setPresetExpiry(90)" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 90 วัน</button>
+                            <button type="button" onclick="setPresetExpiry(180)" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 6 เดือน</button>
+                            <button type="button" onclick="setPresetExpiry(365)" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 1 ปี</button>
+                            <button type="button" onclick="setPresetExpiry(730)" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-hospital-50 hover:text-hospital-600 border border-slate-200 rounded-lg transition font-medium text-slate-600">+ 2 ปี</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">สถานที่จัดเก็บ / ตู้</label>
+                            <input type="text" id="itemLocation" placeholder="เช่น ตู้ A1, ห้องผ่าตัด OR-3" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">หมายเหตุเพิ่มเติม</label>
+                            <input type="text" id="itemNotes" placeholder="เช่น เก็บอุณหภูมิ 2-8°C" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end space-x-3 pt-3 border-t border-slate-100">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl transition">ยกเลิก</button>
+                        <button type="submit" id="saveBtn" class="px-5 py-2 bg-hospital-600 hover:bg-hospital-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-sm transition">บันทึกข้อมูล</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-5 right-5 z-[70] transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center space-x-3 pointer-events-none">
+        <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toastMessage" class="text-sm font-medium"></span>
+    </div>
+
+    <!-- ฐานข้อมูลรายการหลัก: แก้ไขในไฟล์ master-items.js -->
+    <script src="master-items.js"></script>
+    <!-- Firebase (Auth + Firestore + ย้ายข้อมูลเดิม) -->
+    <script type="module" src="firebase-db.js"></script>
+
+    <script>
+        let inventory = [];
+        let dismissedSig = '';
+        let currentSig = '';
+
+        // ---------- Date helpers (ใช้เวลาท้องถิ่นทั้งหมด ไม่เพี้ยนเพราะ timezone) ----------
+        function toISODate(d) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        function parseISOLocal(s) {
+            const [y, m, d] = (s || '').split('-').map(Number);
+            return new Date(y, (m || 1) - 1, d || 1);
+        }
+        function getDaysUntilExpiry(expDateString) {
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            return Math.round((parseISOLocal(expDateString) - today) / 86400000);
+        }
+        function getItemStatus(expDateString) {
+            const days = getDaysUntilExpiry(expDateString);
+            if (days < 0) return 'EXPIRED';
+            if (days <= 30) return 'SOON';
+            return 'SAFE';
+        }
+        function formatThaiDate(dateString) {
+            if (!dateString) return '-';
+            const date = parseISOLocal(dateString);
+            if (isNaN(date.getTime())) return dateString;
+            return date.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' });
+        }
+        function formatISOToDMY(iso) {
+            if (!iso) return '';
+            const p = iso.split('-');
+            return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
+        }
+        function parseDMYToISO(str) {
+            if (!str) return '';
+            let cleaned = str.replace(/[^0-9\/\-]/g, '');
+            if (/^\d{8}$/.test(cleaned)) cleaned = `${cleaned.slice(0, 2)}/${cleaned.slice(2, 4)}/${cleaned.slice(4)}`;
+            const parts = cleaned.split(/[\/\-]/);
+            if (parts.length !== 3) return '';
+            const day = parseInt(parts[0], 10), month = parseInt(parts[1], 10);
+            let year = parseInt(parts[2], 10);
+            if (year < 100) year += 2000;
+            if (year >= 2400) year -= 543; // รับปี พ.ศ.
+            if (!(year > 1900 && month >= 1 && month <= 12 && day >= 1)) return '';
+            const d = new Date(year, month - 1, day);
+            if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return ''; // เช่น 31/02
+            return toISODate(d);
+        }
+
+        // ---------- Category ----------
+        function detectCategoryFromCode(code) {
+            if (!code) return 'เครื่องมือ Sterile & เวชภัณฑ์';
+            const prefix = code.substring(0, 2).toUpperCase();
+            if (['MD', 'MG', 'MO', 'MP'].includes(prefix)) return 'ยาตา / ยาหยอด / ยาป้าย';
+            if (prefix === 'MI') return 'ยาฉีด (Inj)';
+            if (prefix === 'MT') return 'ยารับประทาน (Tablets)';
+            if (['ML', 'MN', 'MX'].includes(prefix)) return 'ยาน้ำ / สารเคมี / น้ำยา';
+            return 'เครื่องมือ Sterile & เวชภัณฑ์';
+        }
+        function onCodeInput(value) {
+            if (value.trim().length >= 2) document.getElementById('itemCategory').value = detectCategoryFromCode(value.trim());
+        }
+
+        // ---------- Data in (เรียกจาก firebase-db.js ทุกครั้งที่ข้อมูลเปลี่ยน) ----------
+        function setInventory(items) {
+            inventory = items.sort((a, b) => (a.expDate || '').localeCompare(b.expDate || ''));
+            renderTable();
+            updateDashboard();
+            checkCriticalItems();
+        }
+
+        window.onload = function () {
+            document.addEventListener('click', function (e) {
+                const searchBox = document.getElementById('itemSearchAutocomplete');
+                const results = document.getElementById('autocompleteResults');
+                if (e.target !== searchBox && !results.contains(e.target)) results.classList.add('hidden');
+            });
+            document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+        };
+
+        // ---------- Render ----------
+        function renderTable() {
+            const tbody = document.getElementById('inventoryTableBody');
+            const emptyState = document.getElementById('emptyState');
+            const q = document.getElementById('searchInput').value.trim().toLowerCase();
+            const categoryValue = document.getElementById('categoryFilter').value;
+            const statusValue = document.getElementById('statusFilter').value;
+
+            const filtered = inventory.filter(item => {
+                const hay = [item.code, item.name, item.batch, item.location].map(v => (v || '').toLowerCase());
+                const matchesSearch = !q || hay.some(v => v.includes(q));
+                const matchesCategory = categoryValue === 'ALL' || item.category === categoryValue;
+                const matchesStatus = statusValue === 'ALL' || getItemStatus(item.expDate) === statusValue;
+                return matchesSearch && matchesCategory && matchesStatus;
+            });
+
+            document.getElementById('itemCountDisplay').textContent = `แสดง ${filtered.length} จาก ${inventory.length} รายการ`;
+            if (filtered.length === 0) { tbody.innerHTML = ''; emptyState.classList.remove('hidden'); return; }
+            emptyState.classList.add('hidden');
+
+            tbody.innerHTML = filtered.map(item => {
+                const daysLeft = getDaysUntilExpiry(item.expDate);
+                const status = getItemStatus(item.expDate);
+                let badge, rowBg;
+                if (status === 'EXPIRED') {
+                    badge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i> หมดอายุแล้ว (${Math.abs(daysLeft)} วัน)</span>`;
+                    rowBg = 'bg-rose-50/40 hover:bg-rose-50';
+                } else if (status === 'SOON') {
+                    badge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800"><i class="fa-solid fa-clock mr-1.5"></i> เหลือ ${daysLeft} วัน</span>`;
+                    rowBg = 'bg-amber-50/30 hover:bg-amber-50/60';
+                } else {
+                    badge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800"><i class="fa-solid fa-circle-check mr-1.5"></i> ปกติ (${daysLeft} วัน)</span>`;
+                    rowBg = 'hover:bg-slate-50';
+                }
+                const idAttr = escapeHtml(item.id);
+                return `
+                    <tr class="transition border-b border-slate-100 ${rowBg}">
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center space-x-2">
+                                ${item.code ? `<span class="font-mono text-xs px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-700 font-bold rounded">${escapeHtml(item.code)}</span>` : ''}
+                                <span class="font-bold text-slate-800 text-sm">${escapeHtml(item.name)}</span>
+                            </div>
+                            ${item.location ? `<div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.location)}</div>` : ''}
+                            ${item.notes ? `<div class="text-xs text-slate-400 italic mt-0.5">${escapeHtml(item.notes)}</div>` : ''}
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap"><span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(item.category)}</span></td>
+                        <td class="py-3.5 px-4 font-mono text-xs text-slate-600 font-semibold whitespace-nowrap">${escapeHtml(item.batch || '-')}</td>
+                        <td class="py-3.5 px-4 text-center font-semibold text-slate-800">${escapeHtml(String(item.quantity))} <span class="text-xs font-normal text-slate-500">${escapeHtml(item.uom || '')}</span></td>
+                        <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">${formatThaiDate(item.mfgDate)}</td>
+                        <td class="py-3.5 px-4 font-semibold text-xs whitespace-nowrap ${status === 'EXPIRED' ? 'text-rose-600' : status === 'SOON' ? 'text-amber-700' : 'text-slate-700'}">${formatThaiDate(item.expDate)}</td>
+                        <td class="py-3.5 px-4 text-center whitespace-nowrap">${badge}</td>
+                        <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                            <div class="flex items-center justify-center space-x-2">
+                                <button type="button" onclick="editItem('${idAttr}')" class="p-1.5 text-slate-400 hover:text-hospital-600 hover:bg-slate-100 rounded-lg transition" title="แก้ไข"><i class="fa-solid fa-pen-to-square text-base"></i></button>
+                                <button type="button" onclick="deleteItem('${idAttr}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-slate-100 rounded-lg transition" title="ลบ"><i class="fa-solid fa-trash-can text-base"></i></button>
+                            </div>
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function updateDashboard() {
+            let expired = 0, soon = 0, safe = 0;
+            inventory.forEach(i => {
+                const s = getItemStatus(i.expDate);
+                if (s === 'EXPIRED') expired++; else if (s === 'SOON') soon++; else safe++;
+            });
+            document.getElementById('statTotal').textContent = inventory.length;
+            document.getElementById('statExpired').textContent = expired;
+            document.getElementById('statExpiringSoon').textContent = soon;
+            document.getElementById('statSafe').textContent = safe;
+        }
+
+        function checkCriticalItems() {
+            const banner = document.getElementById('alertBanner');
+            const expiredItems = inventory.filter(i => getItemStatus(i.expDate) === 'EXPIRED');
+            const soonItems = inventory.filter(i => getItemStatus(i.expDate) === 'SOON');
+            currentSig = `${expiredItems.length}-${soonItems.length}`;
+
+            if ((expiredItems.length || soonItems.length) && currentSig !== dismissedSig) {
+                banner.classList.remove('hidden');
+                const parts = [];
+                if (expiredItems.length) parts.push(`หมดอายุแล้ว ${expiredItems.length} รายการ`);
+                if (soonItems.length) parts.push(`ใกล้หมดอายุภายใน 30 วัน ${soonItems.length} รายการ`);
+                document.getElementById('alertTitle').textContent = `แจ้งเตือนด่วน: พบรายการที่ต้องตรวจสอบ (${parts.join(' และ ')})`;
+                const all = [...expiredItems, ...soonItems];
+                const names = all.slice(0, 3).map(i => `${i.code ? `[${i.code}] ` : ''}${i.name}`).join(', ');
+                document.getElementById('alertContent').textContent = `รายการตัวอย่าง: ${names}${all.length > 3 ? ' และอื่นๆ' : ''}`;
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+        function dismissAlert() {
+            dismissedSig = currentSig; // ซ่อนจนกว่าจำนวนจะเปลี่ยน ไม่เด้งกลับทุกครั้งที่ข้อมูลซิงก์
+            document.getElementById('alertBanner').classList.add('hidden');
+        }
+
+        // ---------- Master autocomplete ----------
+        function onMasterSearchInput(query) {
+            const box = document.getElementById('autocompleteResults');
+            if (typeof MASTER_ITEMS === 'undefined' || MASTER_ITEMS.length === 0) {
+                box.innerHTML = `<div class="px-4 py-3 text-xs text-slate-500">ยังไม่มีข้อมูลรายการหลัก (master-items.js) — กรอกรหัสและชื่อด้านล่างเองได้</div>`;
+                box.classList.remove('hidden');
+                return;
+            }
+            const t = (query || '').trim().toLowerCase();
+            const matches = (t ? MASTER_ITEMS.filter(i => i.n.toLowerCase().includes(t) || i.d.toLowerCase().includes(t)) : MASTER_ITEMS).slice(0, 25);
+            if (!matches.length) {
+                box.innerHTML = `<div class="px-4 py-3 text-xs text-slate-500">ไม่พบรายการที่ตรงกับ "${escapeHtml(query)}" — กรอกเองได้ด้านล่าง</div>`;
+            } else {
+                box.innerHTML = matches.map(i => `
+                    <button type="button" onclick="selectMasterItem('${escapeHtml(i.n)}')" class="w-full text-left px-4 py-2.5 hover:bg-hospital-50 transition flex items-center justify-between gap-2">
+                        <div class="min-w-0 flex items-center gap-2">
+                            <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">${escapeHtml(i.n)}</span>
+                            <span class="text-sm font-medium text-slate-800 truncate">${escapeHtml(i.d)}</span>
+                        </div>
+                        <span class="text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded flex-shrink-0">${escapeHtml(i.uom || '')}</span>
+                    </button>`).join('');
+            }
+            box.classList.remove('hidden');
+        }
+        function selectMasterItem(code) {
+            document.getElementById('autocompleteResults').classList.add('hidden');
+            const f = MASTER_ITEMS.find(i => i.n === code);
+            if (!f) return;
+            document.getElementById('itemSearchAutocomplete').value = `${f.n} - ${f.d}`;
+            document.getElementById('itemCode').value = f.n;
+            document.getElementById('itemName').value = f.d;
+            document.getElementById('itemUom').value = f.uom || '';
+            document.getElementById('itemCategory').value = detectCategoryFromCode(f.n);
+        }
+
+        // ---------- Date inputs ----------
+        function handleDateInput(textInput, pickerId) {
+            const val = textInput.value.replace(/\D/g, '');
+            if (val.length >= 8) {
+                textInput.value = `${val.slice(0, 2)}/${val.slice(2, 4)}/${val.slice(4, 8)}`;
+                validateAndFormatTextDate(textInput, pickerId);
+            } else if (val.length > 4) {
+                textInput.value = `${val.slice(0, 2)}/${val.slice(2, 4)}/${val.slice(4)}`;
+            } else if (val.length > 2) {
+                textInput.value = `${val.slice(0, 2)}/${val.slice(2)}`;
+            }
+        }
+        function validateAndFormatTextDate(textInput, pickerId) {
+            const raw = textInput.value.trim();
+            const picker = document.getElementById(pickerId);
+            if (!raw) { picker.value = ''; return; }
+            const iso = parseDMYToISO(raw);
+            if (iso) { picker.value = iso; textInput.value = formatISOToDMY(iso); }
+        }
+        function syncPickerToText(picker, textId) {
+            if (picker.value) document.getElementById(textId).value = formatISOToDMY(picker.value);
+        }
+        function setPresetExpiry(days) {
+            const mfgISO = parseDMYToISO(document.getElementById('itemMfgText').value) || document.getElementById('itemMfgPicker').value;
+            const base = mfgISO ? parseISOLocal(mfgISO) : new Date();
+            base.setDate(base.getDate() + days);
+            const iso = toISODate(base);
+            document.getElementById('itemExpPicker').value = iso;
+            document.getElementById('itemExpText').value = formatISOToDMY(iso);
+        }
+
+        // ---------- Modal ----------
+        function openModal(editId = null) {
+            const form = document.getElementById('itemForm');
+            form.reset();
+            document.getElementById('autocompleteResults').classList.add('hidden');
+            const title = document.getElementById('modalTitle');
+
+            if (editId) {
+                const item = inventory.find(i => i.id === editId);
+                if (!item) return;
+                document.getElementById('itemId').value = item.id;
+                document.getElementById('itemSearchAutocomplete').value = item.code ? `${item.code} - ${item.name}` : item.name;
+                document.getElementById('itemCode').value = item.code || '';
+                document.getElementById('itemName').value = item.name;
+                document.getElementById('itemCategory').value = item.category || detectCategoryFromCode(item.code);
+                document.getElementById('itemUom').value = item.uom || '';
+                document.getElementById('itemBatch').value = item.batch === '-' ? '' : (item.batch || '');
+                document.getElementById('itemQuantity').value = item.quantity;
+                document.getElementById('itemLocation').value = item.location || '';
+                document.getElementById('itemMfgPicker').value = item.mfgDate || '';
+                document.getElementById('itemMfgText').value = formatISOToDMY(item.mfgDate);
+                document.getElementById('itemExpPicker').value = item.expDate || '';
+                document.getElementById('itemExpText').value = formatISOToDMY(item.expDate);
+                document.getElementById('itemNotes').value = item.notes || '';
+                title.innerHTML = `<i class="fa-solid fa-pen-to-square text-hospital-600 mr-2"></i> แก้ไขรายการเวชภัณฑ์`;
+            } else {
+                document.getElementById('itemId').value = '';
+                const todayISO = toISODate(new Date());
+                document.getElementById('itemMfgPicker').value = todayISO;
+                document.getElementById('itemMfgText').value = formatISOToDMY(todayISO);
+                setPresetExpiry(365);
+                title.innerHTML = `<i class="fa-solid fa-square-plus text-hospital-600 mr-2"></i> บันทึกรายการใหม่`;
+            }
+            document.getElementById('itemModal').classList.remove('hidden');
+        }
+        function closeModal() {
+            document.getElementById('autocompleteResults').classList.add('hidden');
+            document.getElementById('itemModal').classList.add('hidden');
+        }
+        function editItem(id) { openModal(id); }
+
+        // ---------- Save / Delete (Firestore) ----------
+        async function saveItem(event) {
+            event.preventDefault();
+            const id = document.getElementById('itemId').value;
+            const code = document.getElementById('itemCode').value.trim();
+            const name = document.getElementById('itemName').value.trim();
+            const category = document.getElementById('itemCategory').value || detectCategoryFromCode(code);
+            const uom = document.getElementById('itemUom').value.trim();
+            const batch = document.getElementById('itemBatch').value.trim() || '-';
+            const qty = parseInt(document.getElementById('itemQuantity').value, 10);
+            const quantity = Number.isNaN(qty) || qty < 0 ? 0 : qty;
+            const location = document.getElementById('itemLocation').value.trim();
+            const mfgDate = parseDMYToISO(document.getElementById('itemMfgText').value) || document.getElementById('itemMfgPicker').value || '';
+            const expDate = parseDMYToISO(document.getElementById('itemExpText').value) || document.getElementById('itemExpPicker').value;
+            const notes = document.getElementById('itemNotes').value.trim();
+
+            if (!name) return showToast('กรุณาระบุชื่อรายการ', 'error');
+            if (!expDate) return showToast('กรุณาระบุวันหมดอายุให้ถูกต้อง (เช่น 12/07/2026)', 'error');
+            if (mfgDate && mfgDate > expDate) return showToast('วันหมดอายุต้องไม่เร็วกว่าวันที่ผลิต', 'error');
+
+            const btn = document.getElementById('saveBtn');
+            btn.disabled = true;
+            try {
+                const newId = id || (Date.now().toString() + Math.random().toString(36).slice(2, 6));
+                await FB.saveItem({ id: newId, code, name, category, uom, batch, quantity, location, mfgDate, expDate, notes });
+                showToast(id ? 'อัปเดตข้อมูลรายการเรียบร้อยแล้ว' : 'เพิ่มรายการใหม่เข้าสู่ระบบเรียบร้อย');
+                closeModal();
+            } catch (e) {
+                console.error(e);
+                showToast('บันทึกไม่สำเร็จ: ' + e.message, 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function deleteItem(id) {
+            const item = inventory.find(i => i.id === id);
+            if (!item) return;
+            if (!confirm(`ลบรายการ "${item.name}" ?`)) return;
+            try {
+                await FB.removeItem(id);
+                showToast(`ลบรายการ "${item.name}" เรียบร้อยแล้ว`, 'error');
+            } catch (e) {
+                console.error(e);
+                showToast('ลบไม่สำเร็จ: ' + e.message, 'error');
+            }
+        }
+
+        // ---------- Export / Import ----------
+        function exportData() {
+            const blob = new Blob([JSON.stringify(inventory, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `expiry-backup-${toISODate(new Date())}.json`;
+            a.click();
+            URL.revokeObjectURL(a.href);
+        }
+        async function handleImportFile(input) {
+            const file = input.files[0];
+            if (!file) return;
+            try {
+                const data = JSON.parse(await file.text());
+                const n = await FB.importItems(Array.isArray(data) ? data : data.items);
+                showToast(`นำเข้า ${n} รายการเรียบร้อย`);
+            } catch (e) {
+                console.error(e);
+                showToast('นำเข้าไม่สำเร็จ: ' + e.message, 'error');
+            }
+            input.value = '';
+        }
+
+        // ---------- Misc ----------
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('categoryFilter').value = 'ALL';
+            document.getElementById('statusFilter').value = 'ALL';
+            renderTable();
+        }
+        let toastTimer;
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = message;
+            document.getElementById('toastIcon').className = type === 'error'
+                ? 'fa-solid fa-circle-minus text-rose-400' : 'fa-solid fa-circle-check text-emerald-400';
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3500);
+        }
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>

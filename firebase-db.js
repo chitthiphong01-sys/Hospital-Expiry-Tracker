@@ -1,0 +1,141 @@
+// firebase-db.js — เชื่อม Firebase Auth + Firestore เข้ากับ index.html
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+// ===== วาง firebaseConfig จาก Firebase Console ตรงนี้ =====
+// (Project settings > Your apps > Web app > Config)
+// ค่านี้ไม่ใช่ความลับ ความปลอดภัยอยู่ที่ firestore.rules + Authentication
+const firebaseConfig = {
+  apiKey: "AIzaSyDckAEOFaMAq8Uz2RAlFT3fZFDWRHKFyEI",
+  authDomain: "hospital-expiry-tracker.firebaseapp.com",
+  projectId: "hospital-expiry-tracker",
+  storageBucket: "hospital-expiry-tracker.firebasestorage.app",
+  messagingSenderId: "28230368829",
+  appId: "1:28230368829:web:d64dcb7426db3c5d82b454",
+  measurementId: "G-XJMPJE91K2"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const COLLECTION = "inventory";
+
+// ----- ตรวจและทำความสะอาดข้อมูลก่อนเขียนลง Firestore -----
+const isoOk = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+function normalize(x) {
+  if (!x || typeof x !== "object" || !x.name || !isoOk(x.expDate)) return null;
+  const code = String(x.code || "");
+  const q = Number(x.quantity);
+  return {
+    id: String(x.id || Date.now() + Math.random().toString(36).slice(2, 6)).replace(/\//g, "_"),
+    code,
+    name: String(x.name),
+    category: String(x.category || window.detectCategoryFromCode(code)),
+    uom: String(x.uom || ""),
+    batch: String(x.batch || "-"),
+    quantity: Number.isFinite(q) && q >= 0 ? q : 1,
+    location: String(x.location || ""),
+    mfgDate: isoOk(x.mfgDate) ? x.mfgDate : "",
+    expDate: x.expDate,
+    notes: String(x.notes || ""),
+  };
+}
+
+async function writeMany(items) {
+  for (let i = 0; i < items.length; i += 400) {
+    const batch = writeBatch(db);
+    items.slice(i, i + 400).forEach((it) => batch.set(doc(db, COLLECTION, it.id), it));
+    await batch.commit();
+  }
+  return items.length;
+}
+
+// API ที่ index.html เรียกใช้
+window.FB = {
+  saveItem: (item) => setDoc(doc(db, COLLECTION, item.id), normalize(item)),
+  removeItem: (id) => deleteDoc(doc(db, COLLECTION, id)),
+  importItems: async (arr) => {
+    const items = (Array.isArray(arr) ? arr : []).map(normalize).filter(Boolean);
+    if (!items.length) throw new Error("ไม่พบรายการที่ใช้ได้ในไฟล์");
+    return writeMany(items);
+  },
+};
+
+// ----- ย้ายข้อมูลเดิมจาก localStorage ขึ้น Firebase อัตโนมัติ -----
+const LOCAL_KEY = "hospital_sterile_med_inventory_v2";
+const SAMPLE_BATCHES = ["LOT-2026-A1", "GLV-99081", "NSS-8834"]; // ข้อมูลตัวอย่างของเวอร์ชันเก่า ไม่ย้าย
+async function migrateLocalData() {
+  let raw, arr;
+  try { raw = localStorage.getItem(LOCAL_KEY); arr = raw ? JSON.parse(raw) : null; } catch { return; }
+  if (!Array.isArray(arr)) return;
+  const items = arr
+    .filter((x) => !(["1", "2", "3"].includes(String(x.id)) && SAMPLE_BATCHES.includes(x.batch)))
+    .map(normalize).filter(Boolean);
+  try {
+    if (items.length) await writeMany(items);
+    localStorage.setItem(LOCAL_KEY + "_backup", raw); // เก็บสำรองไว้ในเบราว์เซอร์
+    localStorage.removeItem(LOCAL_KEY);
+    if (items.length) showToast(`ย้ายข้อมูลเดิม ${items.length} รายการขึ้น Firebase เรียบร้อย`);
+  } catch (e) {
+    console.error("migrate failed", e);
+    showToast("ย้ายข้อมูลเดิมไม่สำเร็จ (ข้อมูลในเครื่องยังอยู่ จะลองใหม่รอบหน้า)", "error");
+  }
+}
+
+// ----- Login overlay (สร้างผ่าน JS ไม่ต้องแก้ HTML) -----
+const overlay = document.createElement("div");
+overlay.className = "fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4";
+overlay.innerHTML = `
+  <form id="fbLoginForm" class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+    <div class="text-center">
+      <h2 class="text-lg font-bold text-slate-800">เข้าสู่ระบบ</h2>
+      <p class="text-xs text-slate-500">Hospital Expiry Tracker</p>
+    </div>
+    <input id="fbEmail" type="email" required placeholder="อีเมล" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+    <input id="fbPass" type="password" required placeholder="รหัสผ่าน" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+    <p id="fbLoginError" class="text-xs text-rose-600 hidden"></p>
+    <button type="submit" class="w-full py-2.5 bg-hospital-600 hover:bg-hospital-700 text-white text-sm font-semibold rounded-xl">เข้าสู่ระบบ</button>
+  </form>`;
+document.body.appendChild(overlay);
+
+overlay.querySelector("#fbLoginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = overlay.querySelector("#fbLoginError");
+  err.classList.add("hidden");
+  try {
+    await signInWithEmailAndPassword(auth, overlay.querySelector("#fbEmail").value, overlay.querySelector("#fbPass").value);
+  } catch (ex) {
+    err.textContent = "อีเมลหรือรหัสผ่านไม่ถูกต้อง";
+    err.classList.remove("hidden");
+  }
+});
+
+// ปุ่มออกจากระบบ ใส่ในแถบบน
+const logoutBtn = document.createElement("button");
+logoutBtn.className = "px-3 py-2 rounded-xl text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 transition";
+logoutBtn.innerHTML = '<i class="fa-solid fa-right-from-bracket mr-1"></i> ออกจากระบบ';
+logoutBtn.onclick = () => signOut(auth);
+document.getElementById("headerActions").appendChild(logoutBtn);
+
+// ----- Auth state + realtime sync -----
+let unsubscribe = null;
+onAuthStateChanged(auth, (user) => {
+  if (user) {
+    overlay.classList.add("hidden");
+    logoutBtn.classList.remove("hidden");
+    migrateLocalData();
+    unsubscribe = onSnapshot(
+      collection(db, COLLECTION),
+      (snap) => window.setInventory(snap.docs.map((d) => ({ ...d.data(), id: d.id }))),
+      (err) => { console.error(err); showToast("โหลดข้อมูลไม่สำเร็จ: " + err.message, "error"); }
+    );
+  } else {
+    if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+    window.setInventory([]);
+    logoutBtn.classList.add("hidden");
+    overlay.classList.remove("hidden");
+  }
+});
