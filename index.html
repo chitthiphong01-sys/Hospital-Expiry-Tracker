@@ -47,6 +47,9 @@
                     <button onclick="openModal()" class="inline-flex items-center px-3 sm:px-4 py-2 rounded-xl text-sm font-semibold text-white bg-hospital-600 hover:bg-hospital-700 transition shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-hospital-500">
                         <i class="fa-solid fa-plus sm:mr-2"></i><span class="hidden sm:inline">บันทึกรายการใหม่</span><span class="sm:hidden ml-1">เพิ่ม</span>
                     </button>
+                    <button onclick="openCategoryManager()" class="px-3 py-2 rounded-xl text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 transition" title="จัดการหมวดหมู่">
+                        <i class="fa-solid fa-tags"></i>
+                    </button>
                     <button onclick="exportData()" class="px-3 py-2 rounded-xl text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 transition" title="สำรองข้อมูลเป็นไฟล์ JSON">
                         <i class="fa-solid fa-download"></i>
                     </button>
@@ -115,11 +118,6 @@
             <div class="flex flex-wrap items-center gap-2">
                 <select id="categoryFilter" onchange="renderTable()" class="flex-1 sm:flex-none min-w-[140px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-hospital-500">
                     <option value="ALL">ทุกหมวดหมู่</option>
-                    <option value="ยาตา / ยาหยอด / ยาป้าย">ยาตา / ยาหยอด / ยาป้าย</option>
-                    <option value="ยาฉีด (Inj)">ยาฉีด (Inj)</option>
-                    <option value="ยารับประทาน (Tablets)">ยารับประทาน (Tablets)</option>
-                    <option value="ยาน้ำ / สารเคมี / น้ำยา">ยาน้ำ / สารเคมี / น้ำยา</option>
-                    <option value="เครื่องมือ Sterile & เวชภัณฑ์">เครื่องมือ Sterile & เวชภัณฑ์</option>
                 </select>
                 <select id="statusFilter" onchange="renderTable()" class="flex-1 sm:flex-none min-w-[140px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-hospital-500">
                     <option value="ALL">ทุกสถานะวันหมดอายุ</option>
@@ -197,18 +195,16 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">หมวดหมู่</label>
-                            <select id="itemCategory" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-hospital-500">
-                                <option value="ยาตา / ยาหยอด / ยาป้าย">ยาตา / ยาหยอด / ยาป้าย</option>
-                                <option value="ยาฉีด (Inj)">ยาฉีด (Inj)</option>
-                                <option value="ยารับประทาน (Tablets)">ยารับประทาน (Tablets)</option>
-                                <option value="ยาน้ำ / สารเคมี / น้ำยา">ยาน้ำ / สารเคมี / น้ำยา</option>
-                                <option value="เครื่องมือ Sterile & เวชภัณฑ์" selected>เครื่องมือ Sterile & เวชภัณฑ์</option>
-                            </select>
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-xs font-semibold text-slate-700">หมวดหมู่</label>
+                            <button type="button" onclick="toggleInlineCategory()" class="text-xs font-medium text-hospital-600 hover:text-hospital-800"><i class="fa-solid fa-plus mr-1"></i>เพิ่มหมวดใหม่</button>
                         </div>
-                        
+                        <select id="itemCategory" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-hospital-500"></select>
+                        <div id="inlineCategoryRow" class="hidden mt-2 flex gap-2">
+                            <input type="text" id="inlineCategoryName" maxlength="60" placeholder="ชื่อหมวดหมู่ใหม่" onkeydown="if(event.key==='Enter'){event.preventDefault();addInlineCategory();}" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                            <button type="button" onclick="addInlineCategory()" class="px-4 py-2 bg-hospital-600 hover:bg-hospital-700 text-white text-sm font-semibold rounded-xl">เพิ่ม</button>
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -278,6 +274,27 @@
         </div>
     </div>
 
+    <!-- Category manager -->
+    <div id="categoryModal" class="fixed inset-0 z-[55] hidden overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeCategoryManager()"></div>
+        <div class="flex min-h-full items-end sm:items-center justify-center p-0 sm:p-4">
+            <div class="relative w-full sm:max-w-xl bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-100 sm:my-8">
+                <div class="bg-slate-50 px-6 py-4 border-b border-slate-100 flex items-center justify-between rounded-t-2xl">
+                    <h3 class="text-base font-bold text-slate-800"><i class="fa-solid fa-tags text-hospital-600 mr-2"></i> จัดการหมวดหมู่</h3>
+                    <button type="button" onclick="closeCategoryManager()" class="text-slate-400 hover:text-slate-600 transition"><i class="fa-solid fa-xmark text-lg"></i></button>
+                </div>
+                <div class="p-6 space-y-4">
+                    <div class="flex gap-2">
+                        <input type="text" id="newCategoryName" maxlength="60" placeholder="ชื่อหมวดหมู่ใหม่" onkeydown="if(event.key==='Enter'){event.preventDefault();addCategoryFromManager();}" class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                        <button type="button" onclick="addCategoryFromManager()" class="px-4 py-2.5 bg-hospital-600 hover:bg-hospital-700 text-white text-sm font-semibold rounded-xl whitespace-nowrap"><i class="fa-solid fa-plus mr-1"></i>เพิ่ม</button>
+                    </div>
+                    <p class="text-[11px] text-slate-400">เปลี่ยนชื่อได้ทันที รายการที่ใช้หมวดนี้จะเปลี่ยนตาม | "รหัสขึ้นต้น" ใช้เลือกหมวดให้อัตโนมัติเมื่อพิมพ์รหัสสินค้า เช่น MI, MT</p>
+                    <div id="categoryList" class="space-y-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Delete confirmation (ต้องใส่รหัส) -->
     <div id="deleteModal" class="fixed inset-0 z-[65] hidden">
         <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closeDeleteModal()"></div>
@@ -285,7 +302,7 @@
             <form onsubmit="confirmDelete(event)" class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
                 <div class="text-center">
                     <div class="w-12 h-12 mx-auto mb-2 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-xl"><i class="fa-solid fa-trash-can"></i></div>
-                    <h3 class="text-base font-bold text-slate-800">ยืนยันการลบรายการ</h3>
+                    <h3 id="deleteTitle" class="text-base font-bold text-slate-800">ยืนยันการลบรายการ</h3>
                     <p class="text-xs text-slate-500 mt-1 break-words" id="deleteItemName"></p>
                 </div>
                 <div>
@@ -363,16 +380,188 @@
 
         // ---------- Category ----------
         function detectCategoryFromCode(code) {
-            if (!code) return 'เครื่องมือ Sterile & เวชภัณฑ์';
-            const prefix = code.substring(0, 2).toUpperCase();
-            if (['MD', 'MG', 'MO', 'MP'].includes(prefix)) return 'ยาตา / ยาหยอด / ยาป้าย';
-            if (prefix === 'MI') return 'ยาฉีด (Inj)';
-            if (prefix === 'MT') return 'ยารับประทาน (Tablets)';
-            if (['ML', 'MN', 'MX'].includes(prefix)) return 'ยาน้ำ / สารเคมี / น้ำยา';
-            return 'เครื่องมือ Sterile & เวชภัณฑ์';
+            const c = (code || '').trim().toUpperCase();
+            if (!c) return '';
+            let best = null, bestLen = 0;
+            categories.forEach(cat => (cat.prefixes || []).forEach(pre => {
+                if (pre && c.startsWith(pre) && pre.length > bestLen) { best = cat; bestLen = pre.length; }
+            }));
+            return best ? best.name : '';
         }
         function onCodeInput(value) {
-            if (value.trim().length >= 2) document.getElementById('itemCategory').value = detectCategoryFromCode(value.trim());
+            const c = detectCategoryFromCode(value);
+            if (c) document.getElementById('itemCategory').value = c;
+        }
+
+        // ---------- หมวดหมู่ (จัดการเองได้ เก็บใน Firestore) ----------
+        const UNCATEGORIZED = 'ไม่ระบุ';
+        const CAT_COLORS = {
+            slate:   { chip: 'bg-slate-100 text-slate-700 border-slate-200',   dot: 'bg-slate-400' },
+            sky:     { chip: 'bg-sky-100 text-sky-800 border-sky-200',         dot: 'bg-sky-500' },
+            emerald: { chip: 'bg-emerald-100 text-emerald-800 border-emerald-200', dot: 'bg-emerald-500' },
+            teal:    { chip: 'bg-teal-100 text-teal-800 border-teal-200',      dot: 'bg-teal-500' },
+            amber:   { chip: 'bg-amber-100 text-amber-800 border-amber-200',   dot: 'bg-amber-500' },
+            orange:  { chip: 'bg-orange-100 text-orange-800 border-orange-200', dot: 'bg-orange-500' },
+            rose:    { chip: 'bg-rose-100 text-rose-800 border-rose-200',      dot: 'bg-rose-500' },
+            pink:    { chip: 'bg-pink-100 text-pink-800 border-pink-200',      dot: 'bg-pink-500' },
+            violet:  { chip: 'bg-violet-100 text-violet-800 border-violet-200', dot: 'bg-violet-500' },
+            indigo:  { chip: 'bg-indigo-100 text-indigo-800 border-indigo-200', dot: 'bg-indigo-500' }
+        };
+        let categories = [];
+        let categoriesLoaded = false;
+        let pendingCategorySelect = '';
+
+        // เรียกจาก firebase-db.js
+        function setCategories(list, ready = true) {
+            categories = list.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name, 'th'));
+            categoriesLoaded = ready;
+            rebuildCategoryControls();
+            renderTable();
+            if (!document.getElementById('categoryModal').classList.contains('hidden')) renderCategoryManager();
+        }
+        function catOf(item) {
+            if (!categoriesLoaded) return item.category || UNCATEGORIZED;
+            const c = item.category;
+            return (c && (c === UNCATEGORIZED || categories.some(x => x.name === c))) ? c : UNCATEGORIZED;
+        }
+        function categoryChip(item, small) {
+            const name = catOf(item);
+            const c = categories.find(x => x.name === name);
+            const cls = (CAT_COLORS[c && c.color] || CAT_COLORS.slate).chip;
+            const size = small ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs';
+            return `<span class="inline-flex items-center ${size} rounded-lg font-medium border ${cls}">${escapeHtml(name)}</span>`;
+        }
+        function rebuildCategoryControls() {
+            const names = categories.map(c => c.name).concat([UNCATEGORIZED]);
+            const opts = names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+
+            const sel = document.getElementById('itemCategory');
+            const cur = sel.value;
+            sel.innerHTML = `<option value="">— เลือกหมวดหมู่ —</option>` + opts;
+            if (pendingCategorySelect && names.includes(pendingCategorySelect)) { sel.value = pendingCategorySelect; pendingCategorySelect = ''; }
+            else sel.value = cur;
+
+            const f = document.getElementById('categoryFilter');
+            const fcur = f.value;
+            f.innerHTML = `<option value="ALL">ทุกหมวดหมู่</option>` + opts;
+            f.value = names.includes(fcur) ? fcur : 'ALL';
+        }
+        function categoryNameTaken(name, exceptId) {
+            const n = name.trim().toLowerCase();
+            return n === UNCATEGORIZED.toLowerCase() || categories.some(c => c.id !== exceptId && c.name.trim().toLowerCase() === n);
+        }
+        async function createCategory(rawName, selectInForm) {
+            const name = (rawName || '').trim();
+            if (!name) { showToast('กรุณาใส่ชื่อหมวดหมู่', 'error'); return null; }
+            if (categoryNameTaken(name)) { showToast('มีหมวดหมู่ชื่อนี้อยู่แล้ว', 'error'); return null; }
+            const order = categories.reduce((m, c) => Math.max(m, c.order || 0), 0) + 10;
+            const id = 'cat_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+            if (selectInForm) pendingCategorySelect = name;
+            try {
+                await FB.saveCategory({ id, name, color: 'slate', order, prefixes: [] });
+                showToast(`เพิ่มหมวดหมู่ "${name}" แล้ว`);
+                return name;
+            } catch (e) {
+                console.error(e);
+                pendingCategorySelect = '';
+                showToast('เพิ่มหมวดหมู่ไม่สำเร็จ: ' + e.message, 'error');
+                return null;
+            }
+        }
+        function toggleInlineCategory() {
+            const row = document.getElementById('inlineCategoryRow');
+            row.classList.toggle('hidden');
+            if (!row.classList.contains('hidden')) document.getElementById('inlineCategoryName').focus();
+        }
+        async function addInlineCategory() {
+            const input = document.getElementById('inlineCategoryName');
+            const name = await createCategory(input.value, true);
+            pendingCategorySelect = '';
+            if (name) {
+                input.value = '';
+                document.getElementById('inlineCategoryRow').classList.add('hidden');
+                const sel = document.getElementById('itemCategory');
+                if ([...sel.options].some(o => o.value === name)) sel.value = name;
+            }
+        }
+
+        // ----- หน้าต่างจัดการหมวดหมู่ -----
+        function openCategoryManager() {
+            renderCategoryManager();
+            document.getElementById('categoryModal').classList.remove('hidden');
+        }
+        function closeCategoryManager() {
+            document.getElementById('categoryModal').classList.add('hidden');
+        }
+        function renderCategoryManager() {
+            const box = document.getElementById('categoryList');
+            if (!categories.length) {
+                box.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">ยังไม่มีหมวดหมู่ เพิ่มจากช่องด้านบนได้เลย</div>`;
+                return;
+            }
+            box.innerHTML = categories.map((c, i) => {
+                const count = inventory.filter(it => catOf(it) === c.name).length;
+                const swatches = Object.keys(CAT_COLORS).map(k =>
+                    `<button type="button" onclick="setCategoryColor('${c.id}','${k}')" aria-label="${k}" class="w-6 h-6 rounded-full ${CAT_COLORS[k].dot} ${c.color === k ? 'ring-2 ring-offset-2 ring-slate-700' : ''}"></button>`).join('');
+                return `
+                    <div class="border border-slate-200 rounded-xl p-3 space-y-2">
+                        <div class="flex items-center gap-1">
+                            <input type="text" value="${escapeHtml(c.name)}" maxlength="60" onchange="renameCategory('${c.id}', this)" class="flex-1 min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                            <button type="button" onclick="moveCategory('${c.id}', -1)" ${i === 0 ? 'disabled' : ''} class="p-2 text-slate-500 hover:text-slate-800 disabled:opacity-30" aria-label="เลื่อนขึ้น"><i class="fa-solid fa-arrow-up"></i></button>
+                            <button type="button" onclick="moveCategory('${c.id}', 1)" ${i === categories.length - 1 ? 'disabled' : ''} class="p-2 text-slate-500 hover:text-slate-800 disabled:opacity-30" aria-label="เลื่อนลง"><i class="fa-solid fa-arrow-down"></i></button>
+                            <button type="button" onclick="deleteCategory('${c.id}')" class="p-2 text-slate-400 hover:text-rose-600" aria-label="ลบหมวดหมู่"><i class="fa-solid fa-trash-can"></i></button>
+                        </div>
+                        <input type="text" value="${escapeHtml((c.prefixes || []).join(', '))}" placeholder="รหัสขึ้นต้น เช่น MI, MT (คั่นด้วย ,)" onchange="updateCategoryPrefixes('${c.id}', this.value)" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono focus:outline-none focus:ring-2 focus:ring-hospital-500">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex flex-wrap gap-1.5">${swatches}</div>
+                            <span class="text-[11px] text-slate-400 whitespace-nowrap">${count} รายการ</span>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+        async function addCategoryFromManager() {
+            const input = document.getElementById('newCategoryName');
+            const name = await createCategory(input.value, false);
+            if (name) input.value = '';
+        }
+        async function renameCategory(id, el) {
+            const cat = categories.find(c => c.id === id);
+            if (!cat) return;
+            const name = el.value.trim();
+            if (!name || name === cat.name) { el.value = cat.name; return; }
+            if (categoryNameTaken(name, id)) { showToast('มีหมวดหมู่ชื่อนี้อยู่แล้ว', 'error'); el.value = cat.name; return; }
+            const itemIds = inventory.filter(i => i.category === cat.name).map(i => i.id);
+            try {
+                await FB.renameCategory(cat, name, itemIds);
+                showToast(`เปลี่ยนชื่อเป็น "${name}" แล้ว (${itemIds.length} รายการ)`);
+            } catch (e) {
+                console.error(e);
+                el.value = cat.name;
+                showToast('เปลี่ยนชื่อไม่สำเร็จ: ' + e.message, 'error');
+            }
+        }
+        async function updateCategoryPrefixes(id, value) {
+            const cat = categories.find(c => c.id === id);
+            if (!cat) return;
+            const prefixes = [...new Set(value.split(/[,\s]+/).map(v => v.trim().toUpperCase()).filter(Boolean))];
+            try { await FB.saveCategory({ ...cat, prefixes }); showToast('บันทึกรหัสขึ้นต้นแล้ว'); }
+            catch (e) { console.error(e); showToast('บันทึกไม่สำเร็จ: ' + e.message, 'error'); }
+        }
+        async function setCategoryColor(id, color) {
+            const cat = categories.find(c => c.id === id);
+            if (!cat || cat.color === color) return;
+            try { await FB.saveCategory({ ...cat, color }); }
+            catch (e) { console.error(e); showToast('บันทึกไม่สำเร็จ: ' + e.message, 'error'); }
+        }
+        async function moveCategory(id, dir) {
+            const i = categories.findIndex(c => c.id === id);
+            const j = i + dir;
+            if (i < 0 || j < 0 || j >= categories.length) return;
+            const arr = categories.slice();
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+            const changed = arr.map((c, idx) => ({ ...c, order: (idx + 1) * 10 })).filter((c, idx) => c.order !== arr[idx].order || c.id !== categories[idx].id);
+            try { await FB.saveCategories(changed); }
+            catch (e) { console.error(e); showToast('จัดลำดับไม่สำเร็จ: ' + e.message, 'error'); }
         }
 
         // ---------- Data in (เรียกจาก firebase-db.js ทุกครั้งที่ข้อมูลเปลี่ยน) ----------
@@ -389,7 +578,7 @@
                 const results = document.getElementById('autocompleteResults');
                 if (e.target !== searchBox && !results.contains(e.target)) results.classList.add('hidden');
             });
-            document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeDeleteModal(); } });
+            document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeCategoryManager(); closeDeleteModal(); } });
         };
 
         // ---------- Render ----------
@@ -404,7 +593,7 @@
             const filtered = inventory.filter(item => {
                 const hay = [item.code, item.name, item.batch, item.location].map(v => (v || '').toLowerCase());
                 const matchesSearch = !q || hay.some(v => v.includes(q));
-                const matchesCategory = categoryValue === 'ALL' || item.category === categoryValue;
+                const matchesCategory = categoryValue === 'ALL' || catOf(item) === categoryValue;
                 const matchesStatus = statusValue === 'ALL' || getItemStatus(item.expDate) === statusValue;
                 return matchesSearch && matchesCategory && matchesStatus;
             });
@@ -445,7 +634,7 @@
                         </div>
                         <div class="mt-2 flex flex-wrap items-center gap-2">
                             ${badge}
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(item.category)}</span>
+                            ${categoryChip(item, true)}
                         </div>
                         <div class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
                             <div><div class="text-slate-400">Lot / Batch</div><div class="font-mono font-semibold text-slate-700 break-all">${escapeHtml(item.batch || '-')}</div></div>
@@ -466,7 +655,7 @@
                             ${item.location ? `<div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.location)}</div>` : ''}
                             ${item.notes ? `<div class="text-xs text-slate-400 italic mt-0.5">${escapeHtml(item.notes)}</div>` : ''}
                         </td>
-                        <td class="py-3.5 px-4 whitespace-nowrap"><span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(item.category)}</span></td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">${categoryChip(item, false)}</td>
                         <td class="py-3.5 px-4 font-mono text-xs text-slate-600 font-semibold whitespace-nowrap">${escapeHtml(item.batch || '-')}</td>
                         <td class="py-3.5 px-4 text-center font-semibold text-slate-800">${escapeHtml(String(item.quantity))}</td>
                         <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">${formatThaiDate(item.mfgDate)}</td>
@@ -549,7 +738,8 @@
             document.getElementById('itemSearchAutocomplete').value = `${f.n} - ${f.d}`;
             document.getElementById('itemCode').value = f.n;
             document.getElementById('itemName').value = f.d;
-            document.getElementById('itemCategory').value = detectCategoryFromCode(f.n);
+            const cn = detectCategoryFromCode(f.n);
+            if (cn) document.getElementById('itemCategory').value = cn;
         }
 
         // ---------- Date inputs ----------
@@ -597,7 +787,7 @@
                 document.getElementById('itemSearchAutocomplete').value = item.code ? `${item.code} - ${item.name}` : item.name;
                 document.getElementById('itemCode').value = item.code || '';
                 document.getElementById('itemName').value = item.name;
-                document.getElementById('itemCategory').value = item.category || detectCategoryFromCode(item.code);
+                document.getElementById('itemCategory').value = catOf(item) || detectCategoryFromCode(item.code);
                 document.getElementById('itemBatch').value = item.batch === '-' ? '' : (item.batch || '');
                 document.getElementById('itemQuantity').value = item.quantity;
                 document.getElementById('itemLocation').value = item.location || '';
@@ -629,7 +819,7 @@
             const id = document.getElementById('itemId').value;
             const code = document.getElementById('itemCode').value.trim();
             const name = document.getElementById('itemName').value.trim();
-            const category = document.getElementById('itemCategory').value || detectCategoryFromCode(code);
+            const category = document.getElementById('itemCategory').value || detectCategoryFromCode(code) || UNCATEGORIZED;
             const batch = document.getElementById('itemBatch').value.trim() || '-';
             const qty = parseInt(document.getElementById('itemQuantity').value, 10);
             const quantity = Number.isNaN(qty) || qty < 0 ? 0 : qty;
@@ -657,22 +847,35 @@
             }
         }
 
-        // ลบรายการ: ต้องใส่รหัสก่อน (หมายเหตุ: รหัสอยู่ในโค้ดฝั่งเบราว์เซอร์ เป็นเพียงตัวกันกดพลาด ไม่ใช่ความปลอดภัยจริง)
+        // ลบ (รายการ/หมวดหมู่): ต้องใส่รหัสก่อน (หมายเหตุ: รหัสอยู่ในโค้ดฝั่งเบราว์เซอร์ เป็นเพียงตัวกันกดพลาด ไม่ใช่ความปลอดภัยจริง)
         const DELETE_PIN = '0612';
-        let pendingDeleteId = null;
+        let pendingDelete = null; // { type: 'item' | 'category', id }
 
-        function deleteItem(id) {
-            const item = inventory.find(i => i.id === id);
-            if (!item) return;
-            pendingDeleteId = id;
-            document.getElementById('deleteItemName').textContent = `${item.code ? item.code + ' - ' : ''}${item.name}`;
+        function openDeleteConfirm(info) {
+            pendingDelete = { type: info.type, id: info.id };
+            document.getElementById('deleteTitle').textContent = info.title;
+            document.getElementById('deleteItemName').textContent = info.text;
+            document.getElementById('deleteConfirmBtn').textContent = info.button;
             document.getElementById('deletePin').value = '';
             document.getElementById('deletePinError').classList.add('hidden');
             document.getElementById('deleteModal').classList.remove('hidden');
             setTimeout(() => document.getElementById('deletePin').focus(), 50);
         }
+        function deleteItem(id) {
+            const item = inventory.find(i => i.id === id);
+            if (!item) return;
+            openDeleteConfirm({ type: 'item', id, title: 'ยืนยันการลบรายการ', button: 'ลบรายการ',
+                text: `${item.code ? item.code + ' - ' : ''}${item.name}` });
+        }
+        function deleteCategory(id) {
+            const cat = categories.find(c => c.id === id);
+            if (!cat) return;
+            const n = inventory.filter(i => catOf(i) === cat.name).length;
+            openDeleteConfirm({ type: 'category', id, title: 'ยืนยันการลบหมวดหมู่', button: 'ลบหมวดหมู่',
+                text: `${cat.name}${n ? ` (${n} รายการจะถูกย้ายไปหมวด "${UNCATEGORIZED}")` : ''}` });
+        }
         function closeDeleteModal() {
-            pendingDeleteId = null;
+            pendingDelete = null;
             document.getElementById('deleteModal').classList.add('hidden');
         }
         async function confirmDelete(event) {
@@ -684,14 +887,23 @@
                 pinEl.focus();
                 return;
             }
-            const id = pendingDeleteId;
-            const item = inventory.find(i => i.id === id);
-            if (!item) return closeDeleteModal();
+            const job = pendingDelete;
+            if (!job) return;
             const btn = document.getElementById('deleteConfirmBtn');
             btn.disabled = true;
             try {
-                await FB.removeItem(id);
-                showToast(`ลบรายการ "${item.name}" เรียบร้อยแล้ว`, 'error');
+                if (job.type === 'item') {
+                    const item = inventory.find(i => i.id === job.id);
+                    if (!item) return closeDeleteModal();
+                    await FB.removeItem(job.id);
+                    showToast(`ลบรายการ "${item.name}" เรียบร้อยแล้ว`, 'error');
+                } else {
+                    const cat = categories.find(c => c.id === job.id);
+                    if (!cat) return closeDeleteModal();
+                    const itemIds = inventory.filter(i => i.category === cat.name).map(i => i.id);
+                    await FB.deleteCategory(cat.id, itemIds, UNCATEGORIZED);
+                    showToast(`ลบหมวดหมู่ "${cat.name}" เรียบร้อยแล้ว`, 'error');
+                }
                 closeDeleteModal();
             } catch (e) {
                 console.error(e);
