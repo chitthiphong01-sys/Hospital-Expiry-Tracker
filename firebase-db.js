@@ -2,7 +2,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signInAnonymously, signOut }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch }
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch, getDoc }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 // ===== วาง firebaseConfig จาก Firebase Console ตรงนี้ =====
@@ -38,7 +38,7 @@ function normalize(x) {
     id: String(x.id || Date.now() + Math.random().toString(36).slice(2, 6)).replace(/\//g, "_"),
     code,
     name: String(x.name),
-    category: String(x.category || window.detectCategoryFromCode(code)),
+    category: String(x.category || window.detectCategoryFromCode(code) || "ไม่ระบุ"),
     uom: String(x.uom || ""),
     batch: String(x.batch || "-"),
     quantity: Number.isFinite(q) && q >= 0 ? q : 1,
@@ -58,10 +58,68 @@ async function writeMany(items) {
   return items.length;
 }
 
+// ----- หมวดหมู่เริ่มต้น (สร้างให้ครั้งเดียวตอนยังไม่มีหมวดหมู่) -----
+const DEFAULT_CATEGORIES = [
+  { id: "cat_eye", name: "ยาตา / ยาหยอด / ยาป้าย", color: "sky", order: 10, prefixes: ["MD", "MG", "MO", "MP"] },
+  { id: "cat_inj", name: "ยาฉีด (Inj)", color: "rose", order: 20, prefixes: ["MI"] },
+  { id: "cat_oral", name: "ยารับประทาน (Tablets)", color: "amber", order: 30, prefixes: ["MT"] },
+  { id: "cat_liquid", name: "ยาน้ำ / สารเคมี / น้ำยา", color: "teal", order: 40, prefixes: ["ML", "MN", "MX"] },
+  { id: "cat_sterile", name: "เครื่องมือ Sterile & เวชภัณฑ์", color: "violet", order: 50, prefixes: ["MS"] },
+];
+function cleanCat(c) {
+  return {
+    id: String(c.id),
+    name: String(c.name).trim().slice(0, 60),
+    color: String(c.color || "slate"),
+    order: Number.isFinite(Number(c.order)) ? Number(c.order) : 0,
+    prefixes: Array.isArray(c.prefixes) ? c.prefixes.map((p) => String(p).toUpperCase()) : [],
+  };
+}
+let seeding = false;
+async function seedCategoriesIfNeeded() {
+  if (seeding) return;
+  seeding = true;
+  try {
+    const meta = await getDoc(doc(db, "settings", "app"));
+    if (meta.exists()) return; // เคยสร้างแล้ว (ถ้าผู้ใช้ลบหมด ก็ไม่สร้างซ้ำ)
+    const b = writeBatch(db);
+    DEFAULT_CATEGORIES.forEach((c) => b.set(doc(db, "categories", c.id), c));
+    b.set(doc(db, "settings", "app"), { categoriesSeeded: true });
+    await b.commit();
+  } catch (e) { console.error("seed categories failed", e); }
+  finally { seeding = false; }
+}
+
 // API ที่ index.html เรียกใช้
 window.FB = {
   saveItem: (item) => setDoc(doc(db, COLLECTION, item.id), normalize(item)),
   removeItem: (id) => deleteDoc(doc(db, COLLECTION, id)),
+  // ----- หมวดหมู่ -----
+  saveCategory: (cat) => setDoc(doc(db, "categories", cat.id), cleanCat(cat)),
+  saveCategories: async (list) => {
+    const b = writeBatch(db);
+    list.forEach((c) => b.set(doc(db, "categories", c.id), cleanCat(c)));
+    await b.commit();
+  },
+  renameCategory: async (cat, newName, itemIds) => {
+    const ids = itemIds.slice();
+    let first = true;
+    do {
+      const b = writeBatch(db);
+      if (first) { b.set(doc(db, "categories", cat.id), cleanCat({ ...cat, name: newName })); first = false; }
+      ids.splice(0, 400).forEach((id) => b.update(doc(db, COLLECTION, id), { category: newName }));
+      await b.commit();
+    } while (ids.length);
+  },
+  deleteCategory: async (catId, itemIds, fallbackName) => {
+    const ids = itemIds.slice();
+    while (ids.length) {
+      const b = writeBatch(db);
+      ids.splice(0, 400).forEach((id) => b.update(doc(db, COLLECTION, id), { category: fallbackName }));
+      await b.commit();
+    }
+    await deleteDoc(doc(db, "categories", catId));
+  },
   importItems: async (arr) => {
     const items = (Array.isArray(arr) ? arr : []).map(normalize).filter(Boolean);
     if (!items.length) throw new Error("ไม่พบรายการที่ใช้ได้ในไฟล์");
@@ -128,12 +186,24 @@ document.getElementById("headerActions").appendChild(logoutBtn);
 
 // ----- Auth state + realtime sync -----
 let unsubscribe = null;
+let unsubCategories = null;
 onAuthStateChanged(auth, (user) => {
   if (user && REQUIRE_LOGIN && user.isAnonymous) { signOut(auth); return; } // โหมดบังคับล็อกอิน ไม่รับผู้ใช้นิรนาม
   if (user) {
     overlay.classList.add("hidden");
     logoutBtn.classList.toggle("hidden", !REQUIRE_LOGIN);
     migrateLocalData();
+    if (!unsubCategories) {
+      unsubCategories = onSnapshot(
+        collection(db, "categories"),
+        (snap) => {
+          const ready = !snap.metadata.fromCache || !snap.empty;
+          window.setCategories(snap.docs.map((d) => ({ ...d.data(), id: d.id })), ready);
+          if (snap.empty && !snap.metadata.fromCache) seedCategoriesIfNeeded();
+        },
+        (err) => { console.error(err); showToast("โหลดหมวดหมู่ไม่สำเร็จ: " + err.message, "error"); }
+      );
+    }
     if (!unsubscribe) {
       unsubscribe = onSnapshot(
         collection(db, COLLECTION),
@@ -143,6 +213,7 @@ onAuthStateChanged(auth, (user) => {
     }
   } else {
     if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+    if (unsubCategories) { unsubCategories(); unsubCategories = null; }
     window.setInventory([]);
     logoutBtn.classList.add("hidden");
     if (REQUIRE_LOGIN) {
